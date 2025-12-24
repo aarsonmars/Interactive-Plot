@@ -15,32 +15,23 @@
 
     <div id="map"></div>
 
-    <!-- Analysis Circle -->
-    <div class="analysis-region">
-        <div class="circle-border" id="circleBorder">
-            <div class="circle-center"></div>
+    <!-- Stats Panel (now anchored to center) -->
+    <div class="stats-panel" id="statsPanel">
+        <div class="stat-item top">
+            <div class="value" id="statTotal">0</div>
+            <div class="label">Collisions</div>
         </div>
-        <div class="circle-stats" id="circleStats">
-            <div class="stat-pos top">
-                <div class="value" id="statTotal">0</div>
-                <div class="label">Collisions</div>
-            </div>
-            <div class="stat-pos right injury">
-                <div class="value" id="statInjury">0</div>
-                <div class="label">Injuries</div>
-            </div>
-            <div class="stat-pos bottom">
-                <div class="value" id="statRate">0%</div>
-                <div class="label">Fatality Rate</div>
-            </div>
-            <div class="stat-pos left fatal">
-                <div class="value" id="statFatal">0</div>
-                <div class="label">Fatalities</div>
-            </div>
-            <div class="stat-pos ped" style="display:none;">
-                <div class="value" id="statPed">0</div>
-                <div class="label">Pedestrian</div>
-            </div>
+        <div class="stat-item right injury">
+            <div class="value" id="statInjury">0</div>
+            <div class="label">Injuries</div>
+        </div>
+        <div class="stat-item bottom">
+            <div class="value" id="statRate">0%</div>
+            <div class="label">Fatality Rate</div>
+        </div>
+        <div class="stat-item left fatal">
+            <div class="value" id="statFatal">0</div>
+            <div class="label">Fatalities</div>
         </div>
     </div>
 
@@ -79,12 +70,12 @@
     <div class="controls-panel">
         <div class="control-group">
             <span class="control-label">Radius</span>
-            <input type="range" class="radius-slider" id="radiusSlider" min="500" max="5000" value="2000" step="100">
-            <span class="radius-value" id="radiusValue">2.0 km</span>
+            <input type="range" class="radius-slider" id="radiusSlider" min="100" max="5000" value="1500" step="50">
+            <span class="radius-value" id="radiusValue">1.5 km</span>
         </div>
         <div class="control-group">
-            <button class="toggle-btn active" id="heatBtn">🔥 Heat</button>
-            <button class="toggle-btn" id="pointsBtn">📍 Points</button>
+            <button class="toggle-btn" id="heatBtn">🔥 Heat</button>
+            <button class="toggle-btn active" id="pointsBtn">📍 Points</button>
         </div>
     </div>
 

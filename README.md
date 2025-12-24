@@ -1,4 +1,4 @@
-# Halifax Collision Explorer 🚗
+# Halifax Collision Explorer
 
 An interactive map visualization exploring traffic collision patterns in Halifax, Nova Scotia (2018-2025). Move the map to dynamically analyze collision statistics within a customizable radius.
 
@@ -97,9 +97,7 @@ MIT License - see [LICENSE](LICENSE) file
 
 ## 🙏 Acknowledgments
 
-- Halifax Regional Municipality for open data
-- Inspired by radial demographic visualizations
+- Halifax Regional Municipality for collision data
+- Inspired by radial demographic visualizations (https://visquill.com/)
 
----
 
-Made with ☕ for portfolio demonstration

@@ -6,10 +6,10 @@
 const state = {
     data: null,
     map: null,
-    layers: { heat: null, points: null },
+    layers: { heat: null, points: null, circle: null },
     filters: { years: [] }, // Empty = all years selected
     story: 'trends',
-    settings: { radius: 2000, showHeat: true, showPoints: false }
+    settings: { radius: 1500, showHeat: false, showPoints: true }
 };
 
 // 2025 data is incomplete (Jan-Sep only) - exclude from trend calculations
@@ -21,7 +21,6 @@ async function init() {
         await loadData();
         initMap();
         initControls();
-        updateCircleSize();
         updateAnalysis();
         hideLoading();
     } catch (error) {
@@ -33,6 +32,10 @@ async function init() {
 async function loadData() {
     const response = await fetch('src/data.json');
     state.data = await response.json();
+    
+    // Exclude 2025 by default (incomplete data)
+    state.filters.years = state.data.meta.years.filter(y => y !== INCOMPLETE_YEAR);
+    
     generateYearButtons();
 }
 
@@ -43,8 +46,9 @@ function generateYearButtons() {
     let html = '';
     years.forEach(year => {
         const isIncomplete = year === INCOMPLETE_YEAR;
+        const isActive = state.filters.years.includes(year);
         const label = isIncomplete ? `${year}*` : year;
-        html += `<button class="year-btn active" data-year="${year}" title="${isIncomplete ? 'Partial data (Jan-Sep)' : 'Full year data'}">${label}</button>`;
+        html += `<button class="year-btn ${isActive ? 'active' : ''}" data-year="${year}" title="${isIncomplete ? 'Partial data (Jan-Sep)' : 'Full year data'}">${label}</button>`;
     });
     
     container.innerHTML = html;
@@ -72,13 +76,14 @@ function toggleYear(year) {
 }
 
 function initMap() {
-    const { center } = state.data.meta;
+    // Center on Halifax Peninsula
+    const peninsulaCenter = { lat: 44.65, lon: -63.58 };
     
     state.map = L.map('map', {
         zoomControl: false,
         attributionControl: false,
         preferCanvas: true
-    }).setView([center.lat, center.lon], 12);
+    }).setView([peninsulaCenter.lat, peninsulaCenter.lon], 13);
     
     L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
         maxZoom: 19
@@ -86,10 +91,47 @@ function initMap() {
     
     L.control.zoom({ position: 'bottomleft' }).addTo(state.map);
     
+    // Create geographic circle that scales with map
+    updateGeographicCircle();
+    updateStatsPosition();
     updateHeatLayer();
+    updatePointsLayer();
     
-    state.map.on('moveend zoomend', updateAnalysis);
-    state.map.on('move', throttle(updateAnalysis, 150));
+    state.map.on('moveend zoomend', () => {
+        updateGeographicCircle();
+        updateStatsPosition();
+        updateAnalysis();
+    });
+    state.map.on('move', throttle(() => {
+        updateGeographicCircle();
+        updateStatsPosition();
+    }, 50)); // Fast update for smooth circle movement
+    state.map.on('zoom', throttle(() => {
+        updateStatsPosition();
+    }, 50));
+}
+
+function updateGeographicCircle() {
+    if (!state.map) return;
+    
+    const center = state.map.getCenter();
+    
+    // Update existing circle or create new one
+    if (state.layers.circle) {
+        state.layers.circle.setLatLng(center);
+        state.layers.circle.setRadius(state.settings.radius);
+    } else {
+        // Create new circle with real geographic radius
+        state.layers.circle = L.circle([center.lat, center.lng], {
+            radius: state.settings.radius, // in meters
+            color: '#00BCD4',
+            weight: 2,
+            opacity: 0.8,
+            fill: true,
+            fillColor: '#00BCD4',
+            fillOpacity: 0.08
+        }).addTo(state.map);
+    }
 }
 
 function updateHeatLayer() {
@@ -441,7 +483,8 @@ function initControls() {
     slider.addEventListener('input', () => {
         state.settings.radius = parseInt(slider.value);
         document.getElementById('radiusValue').textContent = (state.settings.radius / 1000).toFixed(1) + ' km';
-        updateCircleSize();
+        updateGeographicCircle();
+        updateStatsPosition();
         updateAnalysis();
     });
     
@@ -449,7 +492,7 @@ function initControls() {
         state.settings.showHeat = !state.settings.showHeat;
         this.classList.toggle('active', state.settings.showHeat);
         if (state.settings.showHeat) state.layers.heat.addTo(state.map);
-        else state.map.removeLayer(state.layers.heat);
+        else if (state.layers.heat) state.map.removeLayer(state.layers.heat);
     });
     
     document.getElementById('pointsBtn').addEventListener('click', function() {
@@ -457,14 +500,38 @@ function initControls() {
         this.classList.toggle('active', state.settings.showPoints);
         updatePointsLayer();
     });
+    
+    // Set initial button states
+    document.getElementById('heatBtn').classList.toggle('active', state.settings.showHeat);
+    document.getElementById('pointsBtn').classList.toggle('active', state.settings.showPoints);
 }
 
-function updateCircleSize() {
-    const scale = state.settings.radius / 2000;
-    const size = Math.min(Math.max(scale * 320, 180), 500);
+function updateStatsPosition() {
+    if (!state.map) return;
     
-    document.getElementById('circleBorder').style.cssText = `width: ${size}px; height: ${size}px;`;
-    document.getElementById('circleStats').style.cssText = `width: ${size}px; height: ${size}px;`;
+    // Calculate the actual circle radius in screen pixels
+    const center = state.map.getCenter();
+    const centerPoint = state.map.latLngToContainerPoint(center);
+    
+    // Create a point at the edge of the circle (north direction)
+    const edgePoint = state.map.latLngToContainerPoint([
+        center.lat + (state.settings.radius / 111000), // 111km per degree latitude
+        center.lng
+    ]);
+    
+    // Calculate radius in pixels
+    const radiusPixels = Math.abs(centerPoint.y - edgePoint.y);
+    
+    // Position stats on the circumference (radius + small padding)
+    // Account for box dimensions to align edges with circle
+    const padding = 15;
+    const topBottomOffset = radiusPixels + padding;
+    const leftRightOffset = radiusPixels + padding + 20; // Extra space for wider boxes
+    
+    document.querySelector('.stat-item.top').style.transform = `translateX(-50%) translateY(-${topBottomOffset}px)`;
+    document.querySelector('.stat-item.bottom').style.transform = `translateX(-50%) translateY(${topBottomOffset}px)`;
+    document.querySelector('.stat-item.left').style.transform = `translateY(-50%) translateX(-${leftRightOffset}px)`;
+    document.querySelector('.stat-item.right').style.transform = `translateY(-50%) translateX(${leftRightOffset}px)`;
 }
 
 function showToast(message) {
